@@ -1,2 +1,610 @@
 <!doctype html>
-<!-- placeholder -->
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WOD 종합 레벨 판독기</title>
+<style>
+  :root {
+    --bg: #0b0e14; --card: #141a23; --ink: #f8fafc; --muted: #94a3b8;
+    --line: #253042; --accent: #f97316; --accent2: #22c55e; --soft: #1d2633;
+    --warn: #fbbf24; --warn-bg: #2e2107;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.48; padding: 18px 16px calc(40px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; font-weight: 900; letter-spacing: -0.02em; }
+  .sub { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .search {
+    width: 100%; height: 44px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); padding: 0 14px; font: inherit; font-size: 14px;
+    margin-bottom: 12px;
+  }
+  .tabs {
+    display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px;
+    scrollbar-width: none; min-width: 0;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 0 0 auto; min-height: 38px; padding: 0 13px; border-radius: 99px;
+    border: 1px solid var(--line); background: var(--card); color: var(--muted);
+    font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .tab.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 15px; padding: 15px; margin-bottom: 11px;
+  }
+  .ctrl { margin-bottom: 14px; }
+  .ctrl:last-child { margin-bottom: 0; }
+  .ctrl-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .ctrl-name { font-size: 15px; font-weight: 700; }
+  .ctrl-val { font-size: 20px; font-weight: 800; color: var(--accent); }
+  input[type=range] { width: 100%; height: 8px; accent-color: var(--accent); }
+  .hero {
+    background: linear-gradient(135deg, #1b2230 0%, #241913 100%);
+    border: 1px solid #3b2a1e; border-radius: 16px; padding: 18px; margin-bottom: 12px;
+  }
+  .tier-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .tier-badge { font-size: 26px; font-weight: 900; color: var(--accent); }
+  .score-pill {
+    background: var(--soft); border: 1px solid var(--line);
+    border-radius: 99px; padding: 5px 12px; font-size: 13px; font-weight: 700;
+  }
+  .bars { display: grid; gap: 9px; margin-top: 14px; }
+  .bar-row { display: grid; grid-template-columns: 76px 1fr 44px; align-items: center; gap: 10px; font-size: 13px; }
+  .track { height: 10px; background: #0c1118; border-radius: 99px; overflow: hidden; }
+  .fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width .2s; }
+  .fill.good { background: var(--accent2); }
+  .weak-box {
+    margin-top: 12px; padding: 11px 13px; border-radius: 12px;
+    background: #0d131c; border: 1px solid var(--line); font-size: 13px;
+  }
+  .weak-box b { color: var(--accent); }
+  .wod-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+  .wod-title { font-size: 17px; font-weight: 900; }
+  .wod-tag {
+    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px;
+    background: var(--soft); color: var(--accent); white-space: nowrap;
+  }
+  .wod-rx { font-size: 13px; color: var(--muted); margin: 0 0 9px; }
+  .wod-tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 9px; }
+  .wt { background: #0d131c; border: 1px solid var(--line); border-radius: 9px; padding: 7px; text-align: center; }
+  .wt span { display: block; font-size: 10px; color: var(--muted); }
+  .wt b { font-size: 12px; }
+  .wod-input { display: flex; gap: 8px; align-items: center; }
+  .wod-input input {
+    flex: 1; min-width: 0; height: 40px; border-radius: 10px;
+    border: 1px solid var(--line); background: #0d131c; color: var(--ink);
+    padding: 0 11px; font: inherit; font-size: 14px;
+  }
+  .wod-res { font-size: 13px; font-weight: 700; color: var(--accent2); min-width: 84px; text-align: right; }
+  .wod-tip { font-size: 12px; color: var(--muted); margin-top: 7px; }
+  .add-form { display: grid; gap: 8px; }
+  .add-form input {
+    height: 42px; border-radius: 10px; border: 1px solid var(--line);
+    background: #0d131c; color: var(--ink); padding: 0 12px; font: inherit; font-size: 14px;
+  }
+  .cta {
+    display: flex; align-items: center; justify-content: center; width: 100%;
+    min-height: 46px; border-radius: 12px; border: 0;
+    background: var(--ink); color: #0c0f14; font: inherit; font-size: 14px; font-weight: 800;
+    text-decoration: none; cursor: pointer; margin-top: 10px;
+  }
+  .cta.accent { background: var(--accent); color: #fff; }
+  .cta.sec { background: var(--soft); color: var(--ink); border: 1px solid var(--line); font-weight: 700; }
+  .week { padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .week:first-of-type { border-top: 0; padding-top: 0; }
+  .week b { color: var(--accent2); }
+  .ftc {
+    font-size: 12px; color: var(--warn); background: var(--warn-bg);
+    padding: 9px 12px; border-radius: 10px; margin-bottom: 11px;
+  }
+  .gear { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .gear:first-of-type { border-top: 0; padding-top: 0; }
+  .gear-name { font-size: 14px; font-weight: 700; }
+  .gear-why { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .gear-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 38px; padding: 0 13px; border-radius: 10px;
+    background: var(--accent); color: #fff; font-size: 13px; font-weight: 700;
+    text-decoration: none; white-space: nowrap;
+  }
+  .safety { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 0; }
+  .name-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .name-chip {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    min-height: 48px; padding: 10px 12px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    font: inherit; font-size: 13px; font-weight: 800; text-align: left; cursor: pointer;
+  }
+  .name-chip small { font-size: 11px; font-weight: 700; color: var(--accent2); white-space: nowrap; }
+  .back-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    min-height: 36px; padding: 0 12px; border-radius: 99px; margin-bottom: 10px;
+    border: 1px solid var(--line); background: var(--soft); color: var(--ink);
+    font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>WOD 종합 레벨 판독기</h1>
+  <p class="sub">걸스 와드 21종 + 히어로 와드 12종 + 나만의 와드 무한 추가 (총 33종 내장 · 자동 저장)</p>
+
+  <input class="search" id="q" type="search" placeholder="와드 이름·동작 검색 (예: FRAN, 머프, 풀업, 줄넘기...)" oninput="selWod.girls=null;selWod.hero=null;renderLists()">
+
+  <div class="tabs">
+    <button class="tab on" data-t="base" onclick="sw('base')">기초 체력</button>
+    <button class="tab" data-t="girls" onclick="sw('girls')">걸스 와드 (21)</button>
+    <button class="tab" data-t="hero" onclick="sw('hero')">히어로 와드 (12)</button>
+    <button class="tab" data-t="rand" onclick="sw('rand')">🎲 랜덤 와드</button>
+    <button class="tab" data-t="custom" onclick="sw('custom')">내 와드 +</button>
+    <button class="tab" data-t="plan" onclick="sw('plan')">루틴 · 장비 · 보충제</button>
+  </div>
+
+  <section id="tab-base">
+    <div class="card">
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="ctrl-name">엄격 턱걸이 (최대 연속)</span><span class="ctrl-val"><span id="v-pull">3</span>개</span></div>
+        <input type="range" id="r-pull" min="0" max="25" value="3" oninput="upd('pull',this.value)">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="ctrl-name">푸시업 (가슴 바닥 · 연속)</span><span class="ctrl-val"><span id="v-push">15</span>개</span></div>
+        <input type="range" id="r-push" min="0" max="60" value="15" oninput="upd('push',this.value)">
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-head"><span class="ctrl-name">에어스쿼트 (2분 기준)</span><span class="ctrl-val"><span id="v-squat">40</span>개</span></div>
+        <input type="range" id="r-squat" min="10" max="100" value="40" oninput="upd('squat',this.value)">
+      </div>
+    </div>
+    <div class="hero">
+      <div class="tier-row">
+        <div>
+          <div style="font-size:12px;color:var(--muted);">내 기초 체력 등급</div>
+          <div class="tier-badge" id="tier-name">초급 (Scaled)</div>
+        </div>
+        <div class="score-pill" id="tier-score">종합 39점</div>
+      </div>
+      <div class="bars">
+        <div class="bar-row"><span>턱걸이</span><div class="track"><div class="fill" id="b-pull"></div></div><span id="p-pull">0</span></div>
+        <div class="bar-row"><span>푸시업</span><div class="track"><div class="fill" id="b-push"></div></div><span id="p-push">0</span></div>
+        <div class="bar-row"><span>에어스쿼트</span><div class="track"><div class="fill" id="b-squat"></div></div><span id="p-squat">0</span></div>
+      </div>
+      <div class="weak-box" id="weak-text"></div>
+      <a class="cta" id="dl-btn" download="wod-level-card.png" href="#" onclick="makeCard()">인스타 스토리용 결과 카드 PNG 저장</a>
+    </div>
+  </section>
+
+  <section id="tab-girls" class="hidden"></section>
+  <section id="tab-hero" class="hidden"></section>
+
+  <section id="tab-rand" class="hidden">
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:17px;">🎲 오늘의 랜덤 와드 생성기</h2>
+      <div class="wod-tiers" style="margin-bottom:10px;">
+        <button class="tab on" id="rq-bw" onclick="setEq('bw')">맨몸만</button>
+        <button class="tab" id="rq-db" onclick="setEq('db')">덤벨·KB</button>
+        <button class="tab" id="rq-full" onclick="setEq('full')">박스 풀장비</button>
+      </div>
+      <div class="wod-tiers" style="margin-bottom:10px;">
+        <button class="tab on" id="rt-10" onclick="setTm(10)">10분</button>
+        <button class="tab" id="rt-15" onclick="setTm(15)">15분</button>
+        <button class="tab" id="rt-20" onclick="setTm(20)">20분</button>
+      </div>
+      <button class="cta accent" style="margin-top:2px;" onclick="rollWod()">🎲 랜덤 와드 새로 뽑기</button>
+    </div>
+    <div class="hero" id="rand-box">
+      <div class="wod-head">
+        <div class="wod-title" id="rw-title">AMRAP 10분</div>
+        <span class="wod-tag" id="rw-eq">맨몸만</span>
+      </div>
+      <p class="wod-rx" id="rw-body" style="color:var(--ink);font-size:16px;font-weight:700;margin:10px 0 14px;">위 버튼을 눌러 오늘의 와드를 뽑아 보세요!</p>
+      <div class="wod-tip" id="rw-tip" style="margin-bottom:12px;">💡 상체 밀기·당기기·하체/심폐가 골고루 섞이도록 자동 조합돼요.</div>
+      <button class="cta sec" style="margin-top:0;" onclick="saveRandToCustom()">+ 내 와드 기록장에 저장</button>
+      <a class="cta" id="dl-rand" download="random-wod-card.png" href="#" onclick="makeRandCard()">📸 랜덤 와드 카드 PNG 저장</a>
+    </div>
+  </section>
+
+  <section id="tab-custom" class="hidden">
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:16px;">+ 오늘의 와드 직접 추가</h2>
+      <div class="add-form">
+        <input id="c-name" placeholder="와드 이름 (예: 오늘 박스 EMOM 12분)">
+        <input id="c-rx" placeholder="구성 (예: 버피 10 + 더블언더 30)">
+        <input id="c-rec" placeholder="내 기록 (예: 8:45 / 12라운드)">
+        <button class="cta accent" style="margin-top:4px;" onclick="addCustom()">내 기록장에 저장하기</button>
+      </div>
+    </div>
+    <div id="custom-list"></div>
+  </section>
+
+  <section id="tab-plan" class="hidden">
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:16px;">맞춤 4주 보강 루틴 (주 3회 기준)</h2>
+      <div id="plan-list"></div>
+      <p class="safety">※ 모든 등급·기준은 입문~중급자 참고용 자체 기준이며, 공식 CrossFit 인증 등급이 아닙니다. 통증·자세 붕괴 시 즉시 중단하세요.</p>
+    </div>
+    <div class="card">
+      <div class="ftc">※ 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받을 수 있습니다. (2026-12-27 공식 API 확인가)</div>
+      <h2 style="margin:0 0 10px;font-size:16px;">크로스핏 기본 장비</h2>
+      <div id="gear-list"></div>
+    </div>
+    <div class="card">
+      <div class="ftc">※ 쿠팡 파트너스 활동의 일환으로, 구매 시 일정액의 수수료를 제공받을 수 있습니다. (2026-12-27 공식 API 확인가)</div>
+      <h2 style="margin:0 0 8px;font-size:16px;">운동 시 자주 찾는 보충제 3종 (일반 참고)</h2>
+      <div id="supp-list"></div>
+      <p class="safety">※ 의학적 처방·치료 정보가 아닌 일반 운동 참고 자료입니다. 신장 질환·기저질환·복용 약물이 있거나 청소년/임산부는 섭취 전 반드시 전문의·약사와 상담하세요. 충분한 수분 섭취와 식사가 우선입니다.</p>
+    </div>
+  </section>
+</div>
+
+<canvas id="cv" width="1080" height="1350" style="display:none;"></canvas>
+
+<script>
+const GIRLS = [
+  {id:'angie',name:'ANGIE (앤지)',tag:'For Time',rx:'풀업 100 · 푸시업 100 · 싯업 100 · 스쿼트 100',mode:'time',cut:[30,22,16],label:['30분+','22~30분','16~22분'],tip:'순서대로 완료! 100개를 10×10 분할하면 지치지 않아요.'},
+  {id:'barbara',name:'BARBARA (바바라)',tag:'5R · 3분 휴식',rx:'풀업 20 · 푸시업 30 · 싯업 40 · 스쿼트 50 (휴식 3분)',mode:'time',cut:[48,38,30],label:['48분+','38~48분','30~38분'],tip:'3분 휴식은 짧으니 호흡부터 정돈하고 다음 라운드 진입.'},
+  {id:'chelsea',name:'CHELSEA (첼시)',tag:'EMOM 30분',rx:'매분 풀업 5 · 푸시업 10 · 스쿼트 15',mode:'rep',cut:[12,20,28],label:['~12R','12~20R','20~30R'],tip:'30초 안에 못 끝내면 남은 시간은 신디 AMRAP으로 전환!'},
+  {id:'diane',name:'DIANE (다이앤)',tag:'For Time',rx:'21-15-9 데드리프트(225/155lb) + HSPU',mode:'time',cut:[14,9,5.5],label:['14분+','9~14분','5.5~9분'],tip:'허리 중립 필수. HSPU는 파이크 푸시업으로 안전하게 스케일.'},
+  {id:'elizabeth',name:'ELIZABETH (엘리자베스)',tag:'For Time',rx:'21-15-9 클린(135/95lb) + 링딥',mode:'time',cut:[16,11,7],label:['16분+','11~16분','7~11분'],tip:'링딥 어깨 깊이는 통증 없는 범위까지만.'},
+  {id:'fran',name:'FRAN (프랜)',tag:'For Time · 스프린트',rx:'21-15-9 쓰러스터(95/65lb) + 풀업',mode:'time',cut:[12,7,4.5],label:['12분+','7~12분','4.5~7분'],tip:'21개 언브로큰 욕심 대신 12-9 분할이 완주·부상방지에 최고.'},
+  {id:'grace',name:'GRACE (그레이스)',tag:'For Time · 파워',rx:'클린 & 저크 30회 (135/95lb)',mode:'time',cut:[9,5.5,3.2],label:['9분+','5.5~9분','3~5.5분'],tip:'허리 말림 주의! 후반엔 싱글 리프트로 호흡 리듬 유지.'},
+  {id:'helen',name:'HELEN (헬렌)',tag:'3R For Time',rx:'러닝 400m · KB스윙(24/16kg) 21 · 풀업 12',mode:'time',cut:[16,12,9.5],label:['16분+','12~16분','9.5~12분'],tip:'러닝 직후 3초 호흡 정리하면 풀업 그립이 오래 갑니다.'},
+  {id:'isabel',name:'ISABEL (이자벨)',tag:'For Time · 파워',rx:'스내치 30회 (135/95lb)',mode:'time',cut:[10,6,3.5],label:['10분+','6~10분','3.5~6분'],tip:'바벨을 몸 가까이! 5개×6세트 또는 싱글 전략 추천.'},
+  {id:'jackie',name:'JACKIE (재키)',tag:'For Time',rx:'로잉 1,000m · 쓰러스터(45/35lb) 50 · 풀업 30',mode:'time',cut:[14,10,7.5],label:['14분+','10~14분','7.5~10분'],tip:'빈 바벨이라 만만해 보이지만 쓰러스터 50개에서 심폐 폭발!'},
+  {id:'karen',name:'KAREN (카렌)',tag:'For Time · 하체',rx:'월볼 150회 (20/14lb)',mode:'time',cut:[14,10,7.5],label:['14분+','10~14분','7.5~10분'],tip:'15×10세트 짧은 휴식(5초)이 훨씬 빠른 평균 기록!'},
+  {id:'linda',name:'LINDA (린다)',tag:'10-9-8...1',rx:'데드(1.5×BW) · 벤치(1×BW) · 클린(0.75×BW)',mode:'time',cut:[32,24,18],label:['32분+','24~32분','18~24분'],tip:'"Three Bars of Death" — 안전한 중량으로 내려 시작하세요.'},
+  {id:'mary',name:'MARY (메리)',tag:'AMRAP 20분',rx:'HSPU 5 · 피스톨 10 · 풀업 15',mode:'rep',cut:[7,11,15],label:['~7R','7~11R','11~15R'],tip:'고급 체조 와드. 박스 피스톨/파이크 푸시업 스케일링 적극 활용!'},
+  {id:'nancy',name:'NANCY (낸시)',tag:'5R For Time',rx:'러닝 400m · 오버헤드 스쿼트(95/65lb) 15',mode:'time',cut:[20,15,12],label:['20분+','15~20분','12~15분'],tip:'어깨·고관절 가동성 워밍업 필수!'},
+  {id:'annie',name:'ANNIE (애니)',tag:'For Time',rx:'50-40-30-20-10 더블언더 + 싯업',mode:'time',cut:[13,9,6.5],label:['13분+','9~13분','6.5~9분'],tip:'더블언더 안 되면 싱글언더 2배수로 대체해도 심폐 최고.'},
+  {id:'cindy',name:'CINDY (신디)',tag:'AMRAP 20분',rx:'풀업 5 · 푸시업 10 · 에어스쿼트 15',mode:'rep',cut:[10,16,22],label:['~10R','10~16R','16~22R'],tip:'첫 15분 편차 15% 이내로 일정하게, 마지막 5분 스퍼트!'},
+  {id:'eva',name:'EVA (에바)',tag:'5R For Time',rx:'러닝 800m · KB스윙(32/24kg) 30 · 풀업 30',mode:'time',cut:[55,42,33],label:['55분+','42~55분','33~42분'],tip:'볼륨 괴물 와드. 3라운드만 진행하는 하프 스케일도 좋아요.'},
+  {id:'kelly',name:'KELLY (켈리)',tag:'5R For Time',rx:'러닝 400m · 박스점프 30 · 월볼 30',mode:'time',cut:[36,28,22],label:['36분+','28~36분','22~28분'],tip:'하체 피로 누적 시 스텝다운으로 아킬레스건 보호!'},
+  {id:'lynne',name:'LYNNE (린)',tag:'5R · Max Reps',rx:'체중 벤치프레스 최대 + 풀업 최대 (휴식 자유)',mode:'rep',cut:[90,140,200],label:['~90회','90~140회','140~200회'],tip:'세트 사이 충분한 휴식으로 순수 근지구력 체크.'},
+  {id:'nicole',name:'NICOLE (니콜)',tag:'AMRAP 20분',rx:'러닝 400m + 풀업 최대 (매 라운드 풀업 수 합산)',mode:'rep',cut:[40,70,100],label:['~40회','40~70회','70~100회'],tip:'풀업 그립 무너지기 전 내려와 시간 절약.'},
+  {id:'dt',name:'DT (디티)',tag:'5R For Time',rx:'데드 12 · 행파워클린 9 · 푸시저크 6 (155/105lb)',mode:'time',cut:[16,11,8],label:['16분+','11~16분','8~11분'],tip:'데드 11개 후 쉬고 1개→바로 클린 연결! 그립 보호 공식.'}
+];
+
+const HEROS = [
+  {id:'murph',name:'MURPH (머프)',tag:'Hero · 지구력 끝판왕',rx:'러닝 1마일 · 풀업 100 · 푸시업 200 · 스쿼트 300 · 러닝 1마일',mode:'time',cut:[70,50,38],label:['70분+','50~70분','38~50분'],tip:'입문자는 하프 머프 또는 20R 신디 분할로 안전하게!'},
+  {id:'chad',name:'CHAD (채드)',tag:'Hero · 멘탈',rx:'박스 스텝업 1,000회 (20인치)',mode:'time',cut:[65,50,40],label:['65분+','50~65분','40~50분'],tip:'무릎 정면 정렬 유지! 다리 번갈아 일정 리듬.'},
+  {id:'jt',name:'JT (제이티)',tag:'Hero · 상체',rx:'21-15-9 HSPU · 링딥 · 푸시업',mode:'time',cut:[20,13,9],label:['20분+','13~20분','9~13분'],tip:'어깨 부담 큰 조합. 파이크/박스 스케일링 권장.'},
+  {id:'holley',name:'HOLLEYMAN',tag:'Hero · 30R',rx:'30R: 월볼 5 · HSPU 3 · 파워클린 1 (225/155lb)',mode:'time',cut:[38,28,22],label:['38분+','28~38분','22~28분'],tip:'클린은 확실히 제어 가능한 무게로 낮춰 안전하게.'},
+  {id:'nate',name:'NATE (네이트)',tag:'AMRAP 20분',rx:'머슬업 2 · HSPU 4 · KB스윙(32/24kg) 8',mode:'rep',cut:[7,12,17],label:['~7R','7~12R','12~17R'],tip:'머슬업 대신 풀업 4+딥 4로 대체 가능.'},
+  {id:'randy',name:'RANDY (랜디)',tag:'For Time',rx:'파워 스내치 75회 (75/55lb)',mode:'time',cut:[10,6.5,4],label:['10분+','6.5~10분','4~6.5분'],tip:'가벼운 무게여도 15개×5세트 분할이 호흡 유지에 좋아요.'},
+  {id:'michael',name:'MICHAEL (마이클)',tag:'3R For Time',rx:'러닝 800m · 백익스텐션 50 · 싯업 50',mode:'time',cut:[32,24,18],label:['32분+','24~32분','18~24분'],tip:'허리 피로 관리가 관건! 25개씩 끊어가기.'},
+  {id:'tommyv',name:'TOMMY V',tag:'For Time',rx:'쓰러스터(115/75lb) 21-15-9 + 로프클라임 12-9-6',mode:'time',cut:[26,18,13],label:['26분+','18~26분','13~18분'],tip:'로프클라임 대신 타월 풀업으로 대체 가능.'},
+  {id:'badger',name:'BADGER (배저)',tag:'3R For Time',rx:'스쿼트클린(95/65lb) 30 · 풀업 30 · 러닝 800m',mode:'time',cut:[52,40,32],label:['52분+','40~52분','32~40분'],tip:'심폐·하체·상체 고루 털리는 대용량 와드.'},
+  {id:'kalsu',name:'KALSU (칼수)',tag:'For Time',rx:'쓰러스터(135/95lb) 100회 · 매분 버피 5개',mode:'time',cut:[35,24,17],label:['35분+','24~35분','17~24분'],tip:'지옥 와드로 유명. 중량을 대폭 낮춰 도전하세요.'},
+  {id:'daniel',name:'DANIEL (다니엘)',tag:'For Time',rx:'풀업 50 · 러닝 400m · 쓰러스터 21 · 러닝 800m · 쓰러스터 21 · 러닝 400m · 풀업 50',mode:'time',cut:[32,24,18],label:['32분+','24~32분','18~24분'],tip:'후반 풀업 50개를 위해 초반 쓰러스터 힘 아끼기.'},
+  {id:'josh',name:'JOSH (조쉬)',tag:'For Time',rx:'OHS(95/65lb) 21-15-9 + 풀업 42-30-18',mode:'time',cut:[20,14,10],label:['20분+','14~20분','10~14분'],tip:'코어·어깨 안정성 필수. OHS 가동성 체크 후 시작.'}
+];
+
+const GEARS = [
+  { name:'고무나라 근력밴드 (8,800원)', why:'턱걸이·머슬업 보조 & 네거티브 훈련용', url:'https://link.coupang.com/re/AFFSDP?lptag=AF1448966&pageKey=53464818&itemId=28427414409&vendorItemId=95378331289&traceid=V0-153-450ee870adafa424&requestid=20261227232905178315998835&token=31850C%7CGM&pt=0&slot=1' },
+  { name:'콤마스포츠 리스트랩 손목보호대 (7,900원)', why:'FRAN·GRACE·DT 오버헤드 손목 보호용', url:'https://link.coupang.com/re/AFFSDP?lptag=AF1448966&pageKey=7852344333&itemId=21405863365&vendorItemId=88462406829&traceid=V0-153-fbf925aaf3323bce&clickBeacon=debc4550-0201-11f2-bcf8-582439b65eb0%7E3&requestid=20261227232905625215387409&token=31850C%7CCMG&pt=1&slot=1' },
+  { name:'와드박스 와이어 스피드 줄넘기 (22,400원)', why:'ANNIE 더블언더·심폐 페이스 훈련용', url:'https://link.coupang.com/re/AFFSDP?lptag=AF1448966&pageKey=9192588076&itemId=27129037107&vendorItemId=94097029064&traceid=V0-153-7fbd80a1eb0601d0&clickBeacon=defe0940-0201-11f2-9230-cac007d0489a%7E3&requestid=20261227232906059139772755&token=31850C%7CCMG&pt=1&slot=1' }
+];
+
+let st = {
+  pull: +(localStorage.getItem('wod_pull') ?? 3),
+  push: +(localStorage.getItem('wod_push') ?? 15),
+  squat: +(localStorage.getItem('wod_squat') ?? 40)
+};
+
+function getCustom() {
+  try { return JSON.parse(localStorage.getItem('wod_custom_list') || '[]'); } catch { return []; }
+}
+
+function addCustom() {
+  const name = document.getElementById('c-name').value.trim();
+  const rx = document.getElementById('c-rx').value.trim();
+  const rec = document.getElementById('c-rec').value.trim();
+  if (!name) return;
+  const list = getCustom();
+  list.unshift({ name, rx: rx || '자유 구성', rec: rec || '미입력', date: new Date().toLocaleDateString('ko-KR') });
+  localStorage.setItem('wod_custom_list', JSON.stringify(list));
+  document.getElementById('c-name').value = '';
+  document.getElementById('c-rx').value = '';
+  document.getElementById('c-rec').value = '';
+  renderCustom();
+}
+
+function delCustom(i) {
+  const list = getCustom();
+  list.splice(i, 1);
+  localStorage.setItem('wod_custom_list', JSON.stringify(list));
+  renderCustom();
+}
+
+function renderCustom() {
+  const list = getCustom();
+  document.getElementById('custom-list').innerHTML = list.length ? list.map((x,i) => `
+    <div class="card">
+      <div class="wod-head"><div class="wod-title">${x.name}</div><span class="wod-tag">${x.date}</span></div>
+      <p class="wod-rx">${x.rx}</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <b style="color:var(--accent2);">기록: ${x.rec}</b>
+        <button class="tab" onclick="delCustom(${i})">삭제</button>
+      </div>
+    </div>`).join('') : '<div class="empty">아직 직접 추가한 와드가 없어요. 위 칸에 넣어 보세요!</div>';
+}
+
+function sw(name) {
+  document.querySelectorAll('.tab[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === name));
+  ['base','girls','hero','rand','custom','plan'].forEach(t => document.getElementById('tab-'+t).classList.toggle('hidden', t !== name));
+}
+
+function judge(w, val) {
+  const v = parseFloat(val);
+  if (!val || isNaN(v) || v <= 0) return '기록 입력';
+  if (w.mode === 'time') {
+    if (v <= w.cut[1]) return '🔥 상';
+    if (v <= w.cut[0]) return '🟡 중';
+    return '⚪ 하';
+  }
+  if (v >= w.cut[1]) return '🔥 상';
+  if (v >= w.cut[0]) return '🟡 중';
+  return '⚪ 하';
+}
+
+let selWod = { girls: null, hero: null };
+
+function openWod(kind, id) {
+  selWod[kind] = id;
+  renderLists();
+}
+
+function buildList(kind, targetId, list) {
+  const q = (document.getElementById('q').value || '').trim().toLowerCase();
+  const f = q ? list.filter(w => (w.name + ' ' + w.rx + ' ' + w.tip).toLowerCase().includes(q)) : list;
+  const box = document.getElementById(targetId);
+
+  if (selWod[kind]) {
+    const w = list.find(x => x.id === selWod[kind]);
+    if (w) {
+      const saved = localStorage.getItem('wod_rec_' + w.id) || '';
+      const ph = w.mode === 'time' ? '분 단위 기록 (예: 8.5)' : '라운드/횟수 (예: 15)';
+      box.innerHTML = `
+        <button class="back-btn" onclick="openWod('${kind}', null)">← 목록으로</button>
+        <div class="card">
+          <div class="wod-head"><div class="wod-title">${w.name}</div><span class="wod-tag">${w.tag}</span></div>
+          <p class="wod-rx">${w.rx}</p>
+          <div class="wod-tiers">
+            <div class="wt"><span>하</span><b>${w.label[0]}</b></div>
+            <div class="wt"><span>중</span><b>${w.label[1]}</b></div>
+            <div class="wt"><span>상</span><b>${w.label[2]}</b></div>
+          </div>
+          <div class="wod-input">
+            <input type="number" step="0.1" placeholder="${ph}" value="${saved}" oninput="saveWod('${w.id}', this.value)">
+            <span class="wod-res" id="wr-${w.id}">${judge(w, saved)}</span>
+          </div>
+          <div class="wod-tip">💡 ${w.tip}</div>
+          <a class="cta" id="dl-w-${w.id}" download="${w.id}-record-card.png" href="#" onclick="makeWodCard('${w.id}')">📸 이 와드 기록 카드 PNG 저장</a>
+        </div>`;
+      return;
+    }
+  }
+
+  box.innerHTML = f.length ? `<div class="name-grid">` + f.map(w => {
+    const saved = localStorage.getItem('wod_rec_' + w.id) || '';
+    const badge = saved ? judge(w, saved) : '';
+    return `<button class="name-chip" onclick="openWod('${kind}','${w.id}')"><span>${w.name}</span><small>${badge}</small></button>`;
+  }).join('') + `</div>` : '<div class="empty">검색 결과가 없어요. 다른 동작이나 이름으로 찾아보세요!</div>';
+}
+
+function renderLists() {
+  buildList('girls', 'tab-girls', GIRLS);
+  buildList('hero', 'tab-hero', HEROS);
+}
+
+function saveWod(id, val) {
+  localStorage.setItem('wod_rec_' + id, val);
+  const w = [...GIRLS, ...HEROS].find(x => x.id === id);
+  document.getElementById('wr-' + id).textContent = judge(w, val);
+}
+
+function calc() {
+  const pPull = Math.min(100, Math.round((st.pull / 18) * 100));
+  const pPush = Math.min(100, Math.round((st.push / 45) * 100));
+  const pSquat = Math.min(100, Math.round((st.squat / 85) * 100));
+  const avg = Math.round((pPull + pPush + pSquat) / 3);
+  let tier = "입문 (Beginner)";
+  if (avg >= 85) tier = "엘리트 (RX+)";
+  else if (avg >= 65) tier = "Rx 도전자";
+  else if (avg >= 45) tier = "중급 (Intermediate)";
+  else if (avg >= 25) tier = "초급 (Scaled)";
+  const arr = [{k:'pull',label:'턱걸이',s:pPull},{k:'push',label:'푸시업',s:pPush},{k:'squat',label:'에어스쿼트',s:pSquat}].sort((a,b)=>a.s-b.s);
+  return { pPull, pPush, pSquat, avg, tier, weak: arr[0] };
+}
+
+function renderBase() {
+  ['pull','push','squat'].forEach(k => {
+    document.getElementById('r-'+k).value = st[k];
+    document.getElementById('v-'+k).textContent = st[k];
+  });
+  const r = calc();
+  document.getElementById('tier-name').textContent = r.tier;
+  document.getElementById('tier-score').textContent = `종합 ${r.avg}점`;
+  [['pull',r.pPull],['push',r.pPush],['squat',r.pSquat]].forEach(([k,v])=>{
+    const el = document.getElementById('b-'+k);
+    el.style.width = Math.max(4,v) + '%';
+    el.classList.toggle('good', v >= 65);
+    document.getElementById('p-'+k).textContent = v + '점';
+  });
+  document.getElementById('weak-text').innerHTML =
+    `가장 먼저 올릴 약점: <b>${r.weak.label} (${r.weak.s}점)</b> — 4주 동안 이 동작을 매 세션 앞단에 배치하세요!`;
+  const plans = {
+    pull: [`<b>1주차</b> 밴드 보조 풀업 4×5 · 네거티브 3초`,`<b>2주차</b> 매달리기 30초 + 네거티브 5×3`,`<b>3주차</b> EMOM 8분: 풀업 ${Math.max(1,st.pull-1)} / 로우 10`,`<b>4주차</b> 2일 휴식 후 엄격 턱걸이 재측정`],
+    push: [`<b>1주차</b> 가슴 터치 푸시업 4×${Math.max(5,Math.round(st.push*0.5))}`,`<b>2주차</b> EMOM 6분: 매분 ${Math.max(4,Math.round(st.push*0.4))}회`,`<b>3주차</b> 템포 푸시업(3초) 4×${Math.max(5,Math.round(st.push*0.45))}`,`<b>4주차</b> 2일 휴식 후 최대 재측정`],
+    squat: [`<b>1주차</b> 풀 뎁스 에어스쿼트 4×20`,`<b>2주차</b> EMOM 8분: 매분 15~18회`,`<b>3주차</b> 2분 모의 테스트 + 줄넘기 1분×3`,`<b>4주차</b> 2일 휴식 후 2분 최대 재측정`]
+  };
+  document.getElementById('plan-list').innerHTML = plans[r.weak.k].map(t=>`<div class="week">${t}</div>`).join('');
+}
+
+function upd(k, v) { st[k] = +v; localStorage.setItem('wod_'+k, String(v)); renderBase(); }
+
+function makeWodCard(id) {
+  const w = [...GIRLS, ...HEROS].find(x => x.id === id);
+  if (!w) return;
+  const val = localStorage.getItem('wod_rec_' + w.id) || '';
+  const tier = judge(w, val);
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const grad = ctx.createLinearGradient(0,0,1080,1350);
+  grad.addColorStop(0,'#0b0e14'); grad.addColorStop(1,'#241710');
+  ctx.fillStyle = grad; ctx.fillRect(0,0,1080,1350);
+
+  ctx.fillStyle = '#f97316'; ctx.font = 'bold 42px Pretendard, sans-serif';
+  ctx.fillText('WOD in 30 · RECORD CARD', 90, 140);
+
+  ctx.fillStyle = '#f8fafc'; ctx.font = '900 84px Pretendard, sans-serif';
+  ctx.fillText(w.name, 90, 285);
+
+  ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 38px Pretendard, sans-serif';
+  ctx.fillText(w.tag, 90, 365);
+
+  ctx.fillStyle = '#1d2633'; ctx.fillRect(90, 440, 900, 150);
+  ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 34px Pretendard, sans-serif';
+  ctx.fillText(w.rx.slice(0, 36), 130, 505);
+  if (w.rx.length > 36) ctx.fillText(w.rx.slice(36, 74), 130, 558);
+
+  const unit = w.mode === 'time' ? '분' : 'R/회';
+  ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 40px Pretendard, sans-serif';
+  ctx.fillText('내 기록', 90, 710);
+  ctx.fillStyle = '#f97316'; ctx.font = '900 112px Pretendard, sans-serif';
+  ctx.fillText(val ? `${val} ${unit}` : '미입력', 90, 845);
+
+  ctx.fillStyle = '#22c55e'; ctx.font = '900 72px Pretendard, sans-serif';
+  ctx.fillText(`등급: ${tier}`, 90, 975);
+
+  ctx.fillStyle = '#94a3b8'; ctx.font = '32px Pretendard, sans-serif';
+  ctx.fillText(`하 ${w.label[0]}  ·  중 ${w.label[1]}  ·  상 ${w.label[2]}`, 90, 1085);
+
+  ctx.fillStyle = '#64748b'; ctx.font = '32px Pretendard, sans-serif';
+  ctx.fillText('@wodin30_official · 참고용 자체 등급 기준', 90, 1240);
+
+  const btn = document.getElementById('dl-w-' + w.id);
+  if (btn) btn.href = cv.toDataURL('image/png');
+}
+
+function makeCard() {
+  const r = calc();
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const grad = ctx.createLinearGradient(0,0,1080,1350);
+  grad.addColorStop(0,'#0b0e14'); grad.addColorStop(1,'#241710');
+  ctx.fillStyle = grad; ctx.fillRect(0,0,1080,1350);
+  ctx.fillStyle = '#f97316'; ctx.font = 'bold 42px Pretendard, sans-serif'; ctx.fillText('WOD in 30 · LEVEL CARD', 90, 140);
+  ctx.fillStyle = '#f8fafc'; ctx.font = '900 92px Pretendard, sans-serif'; ctx.fillText(r.tier, 90, 290);
+  ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 46px Pretendard, sans-serif'; ctx.fillText(`종합 점수 ${r.avg} / 100`, 90, 380);
+  [['엄격 턱걸이',`${st.pull}개`,r.pPull],['푸시업',`${st.push}개`,r.pPush],['에어스쿼트 (2분)',`${st.squat}개`,r.pSquat]].forEach(([lbl,val,pct],i)=>{
+    const y = 540 + i*190;
+    ctx.fillStyle='#f8fafc'; ctx.font='bold 44px Pretendard, sans-serif'; ctx.fillText(lbl,90,y);
+    ctx.textAlign='right'; ctx.fillStyle='#f97316'; ctx.fillText(val,990,y); ctx.textAlign='left';
+    ctx.fillStyle='#1e293b'; ctx.fillRect(90,y+36,900,38);
+    ctx.fillStyle=pct>=65?'#22c55e':'#f97316'; ctx.fillRect(90,y+36,Math.max(20,9*pct),38);
+  });
+  ctx.fillStyle='#f8fafc'; ctx.font='bold 40px Pretendard, sans-serif'; ctx.fillText(`다음 4주 집중: ${r.weak.label} 보강`,90,1140);
+  ctx.fillStyle='#64748b'; ctx.font='32px Pretendard, sans-serif'; ctx.fillText('@wodin30_official · 참고용 자체 등급 기준',90,1240);
+  document.getElementById('dl-btn').href = cv.toDataURL('image/png');
+}
+
+const SUPPS = [
+  { name:'잠백이 저스트 크레아틴 모노하이드레이트 (29,900원)', why:'고강도 반복 출력·근력 회복 보조용 · 하루 3~5g 수준으로 많이 섭취 (수분 충분히)', url:'https://link.coupang.com/re/AFFSDP?lptag=AF1448966&pageKey=8474008747&itemId=26487637570&vendorItemId=92807680144&traceid=V0-153-766b9e34fe8c8dcf&requestid=20261227233857034016004241&token=31850C%7CGM&pt=0&slot=1' },
+  { name:'서브쓰리 전해질 이온음료 발포 워터톡 4박스 (23,900원)', why:'땀 많이 나는 AMRAP·20분+ 와드 중 수분·전해질 보충용', url:'https://link.coupang.com/re/AFFSDP?lptag=AF1448966&pageKey=9650984678&itemId=28963729725&vendorItemId=95848747152&traceid=V0-153-ba04ef4e6d0908b2&clickBeacon=3fab8730-0203-11f2-91b4-73567bccafe9%7E3&requestid=20261227233857738204057815&token=31850C%7CCMG&pt=1&slot=1' },
+  { name:'옵티멈뉴트리션 골드 스탠다드 웨이 초코 (144,640원)', why:'식사만으로 단백질 채우기 부족할 때 운동 후 간편 보충용', url:'https://link.coupang.com/re/AFFSDP?lptag=AF1448966&pageKey=9788750068&itemId=29307849217&vendorItemId=3161234171&traceid=V0-153-4da1213b85fa48e5&requestid=20261227233857389211534345&token=31850C%7CGM&pt=0&slot=1' }
+];
+
+document.getElementById('gear-list').innerHTML = GEARS.map(g => `
+  <div class="gear"><div><div class="gear-name">${g.name}</div><div class="gear-why">${g.why}</div></div>
+  <a class="gear-btn" href="${g.url}">보기</a></div>`).join('');
+
+document.getElementById('supp-list').innerHTML = SUPPS.map(g => `
+  <div class="gear"><div><div class="gear-name">${g.name}</div><div class="gear-why">${g.why}</div></div>
+  <a class="gear-btn" href="${g.url}">보기</a></div>`).join('');
+
+let randEq = 'bw', randTm = 10, lastRand = null;
+const POOL = {
+  bw: {
+    push: ['푸시업 10회', '파이크 푸시업 8회', '버피 8회', '핸드릴리즈 푸시업 10회'],
+    pull: ['싯업 15회', '할로우 락 20회', '플랭크 숄더탭 20회', '슈퍼맨 홀드 20초'],
+    leg: ['에어스쿼트 15회', '워킹 런지 16보', '점프 스쿼트 10회', '글루트 브리지 15회']
+  },
+  db: {
+    push: ['덤벨 푸시프레스 10회', '덤벨 플로어프레스 12회', '버피 데빌프레스 6회'],
+    pull: ['덤벨 로우 12회 (좌우 6)', '케틀벨 스윙 15회', '덤벨 싯업 12회'],
+    leg: ['고블릿 스쿼트 12회', '덤벨 런지 12보', '덤벨 스러스터 10회']
+  },
+  full: {
+    push: ['월볼 15회', '푸시저크 9회', '핸드스탠드 푸시업(스케일) 6회'],
+    pull: ['풀업 8회', '토즈투바 8회', '로잉 250m'],
+    leg: ['박스점프(스텝다운) 10회', '프론트 스쿼트 9회', '더블언더 30회']
+  }
+};
+const MODES = ['AMRAP', 'EMOM', 'For Time'];
+function setEq(v) {
+  randEq = v;
+  ['bw','db','full'].forEach(k => document.getElementById('rq-'+k).classList.toggle('on', k===v));
+}
+function setTm(v) {
+  randTm = v;
+  [10,15,20].forEach(k => document.getElementById('rt-'+k).classList.toggle('on', k===v));
+}
+function pickOne(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+function rollWod() {
+  const p = POOL[randEq];
+  const m = pickOne(MODES);
+  const eqLabel = randEq==='bw'?'맨몸만':randEq==='db'?'덤벨·KB':'박스 풀장비';
+  const lines = [pickOne(p.push), pickOne(p.pull), pickOne(p.leg)];
+  const title = m==='For Time' ? `For Time (캡 ${randTm}분 · 4R)` : m==='EMOM' ? `EMOM ${randTm}분 (순환)` : `AMRAP ${randTm}분`;
+  lastRand = { title, eqLabel, lines, date: new Date().toLocaleDateString('ko-KR') };
+  document.getElementById('rw-title').textContent = title;
+  document.getElementById('rw-eq').textContent = eqLabel;
+  document.getElementById('rw-body').innerHTML = lines.map(l => `· ${l}`).join('<br>');
+  document.getElementById('rw-tip').textContent = '💡 처음 3분은 워밍업 페이스(70%)로, 허리·어깨 통증 시 즉시 쉬거나 가볍게 줄이세요.';
+}
+function saveRandToCustom() {
+  if (!lastRand) { rollWod(); }
+  const list = getCustom();
+  list.unshift({ name: `🎲 ${lastRand.title}`, rx: lastRand.lines.join(' · '), rec: '도전 예정', date: lastRand.date });
+  localStorage.setItem('wod_custom_list', JSON.stringify(list));
+  renderCustom();
+  sw('custom');
+}
+function makeRandCard() {
+  if (!lastRand) rollWod();
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const grad = ctx.createLinearGradient(0,0,1080,1350);
+  grad.addColorStop(0,'#0b0e14'); grad.addColorStop(1,'#1e293b');
+  ctx.fillStyle = grad; ctx.fillRect(0,0,1080,1350);
+  ctx.fillStyle = '#f97316'; ctx.font = 'bold 42px Pretendard, sans-serif';
+  ctx.fillText('WOD in 30 · TODAY RANDOM WOD', 90, 140);
+  ctx.fillStyle = '#f8fafc'; ctx.font = '900 78px Pretendard, sans-serif';
+  ctx.fillText(lastRand.title, 90, 290);
+  ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 38px Pretendard, sans-serif';
+  ctx.fillText(`${lastRand.eqLabel} · ${lastRand.date}`, 90, 365);
+  lastRand.lines.forEach((l, i) => {
+    ctx.fillStyle = '#1d2633'; ctx.fillRect(90, 460 + i*170, 900, 130);
+    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 48px Pretendard, sans-serif';
+    ctx.fillText(`• ${l}`, 130, 540 + i*170);
+  });
+  ctx.fillStyle = '#22c55e'; ctx.font = 'bold 36px Pretendard, sans-serif';
+  ctx.fillText('안전하게 내 페이스대로 완주해 보세요!', 90, 1080);
+  ctx.fillStyle = '#64748b'; ctx.font = '32px Pretendard, sans-serif';
+  ctx.fillText('@wodin30_official', 90, 1240);
+  document.getElementById('dl-rand').href = cv.toDataURL('image/png');
+}
+
+renderLists(); renderCustom(); renderBase(); rollWod();
+</script>
+</body>
+</html>
